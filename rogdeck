@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Abre el panel en los celulares que tengan la app. A los demás no los toca.
+PKG=io.github.terminator2424.rogdeck
+declare -A seen
+while true; do
+  now=$(adb devices 2>/dev/null | awk '$2=="device" && $1 !~ /:/ && $1 !~ /^emulator/ {print $1}')
+  for s in "${!seen[@]}"; do grep -qxF "$s" <<<"$now" || unset "seen[$s]"; done
+  for s in $now; do
+    [[ ${seen[$s]} ]] && continue
+    seen[$s]=1
+    adb -s "$s" shell pm path $PKG </dev/null >/dev/null 2>&1 || continue
+    adb -s "$s" reverse tcp:8765 tcp:8765 >/dev/null &&
+      adb -s "$s" shell am start -n $PKG/.MainActivity --es token "$(<"$HOME/.config/rogdeck/token")" </dev/null >/dev/null
+  done
+  sleep 3
+done
